@@ -1,0 +1,1162 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>Sagittaras.Persistence</name>
+    </assembly>
+    <members>
+        <member name="T:Sagittaras.Persistence.Attributes.PersistentClassAttribute">
+            <summary>
+                Marks a type whose state is kept in the saves, under the given key.
+            </summary>
+            <remarks>
+                <para>
+                    The key names the section of a slot the state is written into. It is what ties the data on the
+                    player's disk to the type, so it outlives renaming the type or moving it to another namespace - and
+                    changing it orphans every save already written.
+                </para>
+                <para>
+                    The state itself is described either by <see cref="T:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute"/> on the members of
+                    the type, or by the type implementing <see cref="T:Sagittaras.Persistence.ISaveable`1"/>. The attribute is what
+                    <see cref="M:Sagittaras.Persistence.Building.SaveDiscoveryExtensions.Discover(Sagittaras.Persistence.Building.ISaveRegistryBuilder,System.Reflection.Assembly,System.Func{System.Type,System.Object})"/> looks for; a type registered by hand may
+                    carry it to name its key, or leave it out and hand the key to the registration.
+                </para>
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Attributes.PersistentClassAttribute.#ctor(System.String)">
+            <summary>
+                Marks the type as persistent under the given key.
+            </summary>
+            <param name="key">
+                Key of the section the state is written into - letters, digits, '_', '-' and '.', starting with a
+                letter or a digit.
+            </param>
+        </member>
+        <member name="P:Sagittaras.Persistence.Attributes.PersistentClassAttribute.Key">
+            <summary>
+                Key of the section the state of the type is written into.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute">
+            <summary>
+                Marks a property whose value is kept in the saves.
+            </summary>
+            <remarks>
+                <para>
+                    The property needs both a getter and a setter, of any visibility, and no index parameters. Its
+                    value is handed to the serializer with the declared type of the property, so anything the serializer
+                    can write - numbers, strings, enums, lists, dictionaries, nested objects - can be persisted.
+                </para>
+                <para>
+                    A value the save does not hold is left as it is, so a property added in a later version of the game
+                    keeps its default on an older save.
+                </para>
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute.#ctor">
+            <summary>
+                Marks the property as persistent under its own name.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute.#ctor(System.String)">
+            <summary>
+                Marks the property as persistent under the given name.
+            </summary>
+            <remarks>
+                The name the value is written under is what ties it to the saves, so naming it explicitly lets the
+                property be renamed without losing the values already saved.
+            </remarks>
+            <param name="name">Name the value is written under.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute.Name">
+            <summary>
+                Name the value is written under, or null when the name of the property is used.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.Building.ISaveRegistryBuilder">
+            <summary>
+                Collects the persistent objects of a game and builds the <see cref="T:Sagittaras.Persistence.ISaveManager"/> saving them.
+            </summary>
+            <remarks>
+                <para>
+                    Registration is deliberately the expensive half. Whatever can be said about a persistent type before
+                    anything is saved - which way it persists, that its persistent properties can be read and written,
+                    that no two objects share a key - is decided here, once while the game boots, so a save only ever
+                    reads values and a load only ever writes them.
+                </para>
+                <para>
+                    An object is registered with a resolver rather than an instance. The resolver is asked on every
+                    save and load, so it can hand out whatever instance is current - a component of the loaded scene, a
+                    service of a dependency injection container - or null while there is none.
+                </para>
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.Register``1(System.String,System.Func{``0})">
+            <summary>
+                Registers a persistent object under the given key.
+            </summary>
+            <remarks>
+                The type persists through its <see cref="T:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute"/> properties or by implementing
+                <see cref="T:Sagittaras.Persistence.ISaveable`1"/>, whichever it does; the registered type decides, not the type of the
+                instance the resolver hands out.
+            </remarks>
+            <param name="key">Key of the section the state is written into.</param>
+            <param name="instance">Resolves the instance whose state is saved, or null while there is none.</param>
+            <typeparam name="T">Type the object is registered as.</typeparam>
+            <returns>Returns the builder for chaining.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the key is not a valid section name.</exception>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when the key is already registered, or the type has nothing to persist, persists both ways at
+                once, or declares a persistent property that cannot be both read and written.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.Register``1(System.Func{``0})">
+            <summary>
+                Registers a persistent object under the key of its <see cref="T:Sagittaras.Persistence.Attributes.PersistentClassAttribute"/>.
+            </summary>
+            <param name="instance">Resolves the instance whose state is saved, or null while there is none.</param>
+            <typeparam name="T">Type the object is registered as; must carry <see cref="T:Sagittaras.Persistence.Attributes.PersistentClassAttribute"/>.</typeparam>
+            <returns>Returns the builder for chaining.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the key is not a valid section name.</exception>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when the type carries no <see cref="T:Sagittaras.Persistence.Attributes.PersistentClassAttribute"/>, the key is already registered,
+                or the type has nothing to persist, persists both ways at once, or declares a persistent property
+                that cannot be both read and written.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.Register(System.Type,System.String,System.Func{System.Object})">
+            <summary>
+                Registers a persistent object of a type known only at runtime.
+            </summary>
+            <remarks>
+                What <see cref="M:Sagittaras.Persistence.Building.SaveDiscoveryExtensions.Discover(Sagittaras.Persistence.Building.ISaveRegistryBuilder,System.Reflection.Assembly,System.Func{System.Type,System.Object})"/> registers the discovered types with, and the way
+                to register types listed by something else - a container of services, a configuration.
+            </remarks>
+            <param name="type">Type the object is registered as.</param>
+            <param name="key">Key of the section the state is written into.</param>
+            <param name="instance">Resolves the instance whose state is saved, or null while there is none.</param>
+            <returns>Returns the builder for chaining.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the key is not a valid section name.</exception>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when the key is already registered, or the type has nothing to persist, persists both ways at
+                once, or declares a persistent property that cannot be both read and written.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.WithStorage(Sagittaras.Persistence.Storage.ISaveStorage)">
+            <summary>
+                Sets the storage keeping the slots.
+            </summary>
+            <param name="storage">Storage keeping the slots.</param>
+            <returns>Returns the builder for chaining.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.WithSerializer(Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <summary>
+                Sets the serializer writing the sections.
+            </summary>
+            <remarks>
+                The package ships none - the Unity package brings one over Newtonsoft.Json, elsewhere an adapter over
+                the library of the project's choice implements <see cref="T:Sagittaras.Persistence.Serialization.ISaveSerializer"/>.
+            </remarks>
+            <param name="serializer">Serializer writing the sections.</param>
+            <returns>Returns the builder for chaining.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.ISaveRegistryBuilder.Build">
+            <summary>
+                Creates the manager from the current registrations.
+            </summary>
+            <remarks>
+                Registrations are copied, so further changes of the builder do not affect already created managers.
+            </remarks>
+            <returns>Returns the manager saving the registered objects.</returns>
+            <exception cref="T:System.InvalidOperationException">Thrown when no storage or no serializer was set.</exception>
+        </member>
+        <member name="T:Sagittaras.Persistence.Building.SaveDiscoveryExtensions">
+            <summary>
+                Registers the persistent types of an assembly.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveDiscoveryExtensions.Discover(Sagittaras.Persistence.Building.ISaveRegistryBuilder,System.Reflection.Assembly,System.Func{System.Type,System.Object})">
+            <summary>
+                Registers every type of the assembly carrying <see cref="T:Sagittaras.Persistence.Attributes.PersistentClassAttribute"/>.
+            </summary>
+            <remarks>
+                <para>
+                    The assembly is named explicitly rather than every loaded one being scanned - a game knows which
+                    of its modules hold persistent types, and scanning the rest only costs boot time and drags in
+                    types of somebody else's making.
+                </para>
+                <para>
+                    Discovery finds the types, not their instances. The resolver is asked for the instance of a type
+                    on every save and load - <c>type =&gt; serviceProvider.GetService(type)</c> hands the persistent
+                    objects over to a dependency injection container. Abstract types are registered as well, so a
+                    base type resolved to whatever implements it is persisted by the members it declares.
+                </para>
+                <para>
+                    Types that failed to load are skipped, as a single missing optional dependency would otherwise
+                    stop the whole assembly from being scanned.
+                </para>
+            </remarks>
+            <param name="builder">Builder to register the types into.</param>
+            <param name="assembly">Assembly holding the persistent types.</param>
+            <param name="resolver">Resolves the instance of a type, or null while there is none.</param>
+            <returns>Returns the builder for chaining.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the key of a type is not a valid section name.</exception>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when the key of a type is already registered, or a type has nothing to persist, persists both
+                ways at once, or declares a persistent property that cannot be both read and written.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveDiscoveryExtensions.GetLoadableTypes(System.Reflection.Assembly)">
+            <summary>
+                Gets the types of the assembly, leaving out those that failed to load.
+            </summary>
+            <param name="assembly">Assembly holding the persistent types.</param>
+            <returns>Returns the types that could be loaded.</returns>
+        </member>
+        <member name="T:Sagittaras.Persistence.Building.SaveRegistryBuilder">
+            <summary>
+                Collects the persistent objects and hands out the manager saving them.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Building.SaveRegistryBuilder._sections">
+            <summary>
+                Registered persistent objects, in the order of their registration.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Building.SaveRegistryBuilder._storage">
+            <summary>
+                Storage keeping the slots, or null while none was set.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Building.SaveRegistryBuilder._serializer">
+            <summary>
+                Serializer writing the sections, or null while none was set.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.Register``1(System.String,System.Func{``0})">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.Register``1(System.Func{``0})">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.Register(System.Type,System.String,System.Func{System.Object})">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.WithStorage(Sagittaras.Persistence.Storage.ISaveStorage)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.WithSerializer(Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Building.SaveRegistryBuilder.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:Sagittaras.Persistence.IAfterPersistentLoad">
+            <summary>
+                Marks an object that is to be notified right after its state was loaded from a save.
+            </summary>
+            <remarks>
+                The callback comes whether or not the slot held a state for the object, so it is the place to rebuild
+                whatever is derived from the persistent values - an identity recreated from its stored type name, a
+                cache filled from a loaded list.
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.IAfterPersistentLoad.AfterPersistentLoad">
+            <summary>
+                Called after the state of the object was loaded from a save.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.IBeforePersistentLoad">
+            <summary>
+                Marks an object that is to be notified right before its state is loaded from a save.
+            </summary>
+            <remarks>
+                The callback comes whether or not the slot holds a state for the object, which makes it the place to
+                read data kept the old way - in player preferences, in a file of the previous version - before the save
+                is applied over it. Whatever the save holds then wins; whatever it does not hold stays as the callback
+                left it.
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.IBeforePersistentLoad.BeforePersistentLoad">
+            <summary>
+                Called before the state of the object is loaded from a save.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.ISaveable`1">
+            <summary>
+                An object handing its persistent state over as a single state object, and taking it back the same way.
+            </summary>
+            <remarks>
+                <para>
+                    The explicit alternative to <see cref="T:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute"/>. The state is a plain
+                    type of its own - a DTO the serializer writes as a whole - so the object decides what the save holds,
+                    no member of the object is reached by reflection, and the shape of the save is a type that can be
+                    read, tested and later migrated on its own.
+                </para>
+                <para>
+                    A type persists either this way or through its persistent properties, never both - the registration
+                    refuses a type that would leave the choice open.
+                </para>
+            </remarks>
+            <typeparam name="TState">Type of the state object the serializer writes.</typeparam>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveable`1.CaptureState">
+            <summary>
+                Captures the current state of the object.
+            </summary>
+            <remarks>
+                Called when the object is saved. Return a state the object does not keep referencing, as the save
+                may be serialized after the object moved on.
+            </remarks>
+            <returns>Returns the state to be written into the save.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveable`1.RestoreState(`0)">
+            <summary>
+                Restores the object from a state read from the save.
+            </summary>
+            <remarks>
+                Called only when the save holds a state for the object. A slot written before the object was
+                registered leaves it untouched.
+            </remarks>
+            <param name="state">State read from the save.</param>
+        </member>
+        <member name="T:Sagittaras.Persistence.ISaveManager">
+            <summary>
+                Saves the registered persistent objects into named slots and loads them back.
+            </summary>
+            <remarks>
+                <para>
+                    The manager holds no state of its own beyond the registrations - which slot is the player's current
+                    one is a matter of the game, so every call names it. Registrations are fixed when the manager is
+                    built, so it is created once while the game boots and shared for the rest of its run.
+                </para>
+                <para>
+                    Instances are resolved on every call rather than held, so an object that comes and goes - a
+                    component of a scene, a service of a session - is saved while it exists and skipped while its
+                    resolver returns null. Sections the slot holds for objects that are not registered are left untouched
+                    by a save, so two managers, or two versions of the game, can share a slot.
+                </para>
+                <para>
+                    Calls are synchronous and not thread-safe; restoring touches the objects of the game, which in an
+                    engine usually belong to its main thread.
+                </para>
+            </remarks>
+        </member>
+        <member name="P:Sagittaras.Persistence.ISaveManager.Keys">
+            <summary>
+                Keys of the registered persistent objects, in the order they are saved and loaded.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.Save(System.String)">
+            <summary>
+                Saves every registered object whose instance currently resolves.
+            </summary>
+            <param name="slot">Name of the slot to save into; created when it does not exist.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the slot name is not valid.</exception>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">
+                Thrown when the state of an object cannot be captured or serialized, or when the slot was written
+                by a newer version of the package.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.Save(System.String,System.String)">
+            <summary>
+                Saves a single registered object, leaving the other sections of the slot as they are.
+            </summary>
+            <param name="slot">Name of the slot to save into; created when it does not exist.</param>
+            <param name="key">Key the object is registered under.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the slot name is not valid or no object is registered under the key.</exception>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">
+                Thrown when the state of the object cannot be captured or serialized, or when the slot was written
+                by a newer version of the package.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.Load(System.String)">
+            <summary>
+                Loads every registered object whose instance currently resolves.
+            </summary>
+            <remarks>
+                Every resolved object goes through <see cref="T:Sagittaras.Persistence.IBeforePersistentLoad"/> and
+                <see cref="T:Sagittaras.Persistence.IAfterPersistentLoad"/>, even when the slot holds nothing for it - including a slot that
+                does not exist at all, which is what the first run of a game loads.
+            </remarks>
+            <param name="slot">Name of the slot to load from.</param>
+            <returns>Returns true when the slot held a state for at least one of the objects; otherwise false.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the slot name is not valid.</exception>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">
+                Thrown when a state cannot be read or restored, or when the slot was written by a newer version of
+                the package.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.Exists(System.String)">
+            <summary>
+                Tells whether the slot holds anything.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <returns>Returns true when the slot exists; otherwise false.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the slot name is not valid.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.Delete(System.String)">
+            <summary>
+                Removes the slot with everything it holds, including sections of objects not registered here.
+            </summary>
+            <param name="slot">Name of the slot; nothing happens when it does not exist.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the slot name is not valid.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.ISaveManager.GetSlots">
+            <summary>
+                Lists the slots of the storage with what is known about them.
+            </summary>
+            <returns>Returns the slots, ordered by name.</returns>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the record of a slot cannot be read.</exception>
+        </member>
+        <member name="T:Sagittaras.Persistence.PersistenceException">
+            <summary>
+                Thrown when a save cannot be written or read.
+            </summary>
+            <remarks>
+                Wraps whatever the serializer or the persistent object threw, and names the slot and the section it
+                happened in - an exception from deep inside a serializer rarely says which of the saved objects it
+                choked on.
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.PersistenceException.#ctor(System.String)">
+            <summary>
+                Creates the exception.
+            </summary>
+            <param name="message">Message describing what could not be done.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.PersistenceException.#ctor(System.String,System.Exception)">
+            <summary>
+                Creates the exception wrapping its cause.
+            </summary>
+            <param name="message">Message describing what could not be done.</param>
+            <param name="innerException">Exception that caused it.</param>
+        </member>
+        <member name="T:Sagittaras.Persistence.SaveManager">
+            <summary>
+                Saves the registered persistent objects into the slots of a storage and loads them back.
+            </summary>
+            <remarks>
+                <para>
+                    Created by <see cref="T:Sagittaras.Persistence.Building.SaveRegistryBuilder"/>. Next to the sections of the objects, every
+                    save writes a section of its own, <see cref="F:Sagittaras.Persistence.SaveManager.SlotRecordKey"/>, recording the format the slot is
+                    written in and when it was saved. The format is what lets a later version of the package change
+                    the way slots are written and still tell an old slot apart - and what keeps this one from loading a
+                    slot it does not understand.
+                </para>
+                <para>
+                    A slot without the record - written before the package kept one, or by an adapter over an older
+                    save - is read as the first format.
+                </para>
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager.SlotRecordKey">
+            <summary>
+                Key of the section recording the slot itself.
+            </summary>
+            <remarks>
+                Starts with '_', which keys of the game may not, so it never collides with a registered object.
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager.Format">
+            <summary>
+                Format the slots are written in.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager.FormatMember">
+            <summary>
+                Name of the format value in the slot record.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager.SavedAtMember">
+            <summary>
+                Name of the time of the save in the slot record.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager._sections">
+            <summary>
+                Registered persistent objects, in the order they are saved and loaded.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager._storage">
+            <summary>
+                Storage keeping the slots.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.SaveManager._serializer">
+            <summary>
+                Serializer writing the sections.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.#ctor(Sagittaras.Persistence.Sections.SaveSection[],Sagittaras.Persistence.Storage.ISaveStorage,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <summary>
+                Creates the manager.
+            </summary>
+            <param name="sections">Registered persistent objects.</param>
+            <param name="storage">Storage keeping the slots.</param>
+            <param name="serializer">Serializer writing the sections.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.SaveManager.Keys">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Save(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Save(System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Load(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Exists(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Delete(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.GetSlots">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Write(System.String,Sagittaras.Persistence.Sections.SaveSection)">
+            <summary>
+                Captures the state of an object and writes it into its section.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <param name="section">Section of the object.</param>
+            <returns>Returns true when the section was written; false when the instance did not resolve.</returns>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the state cannot be captured or serialized.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.Restore(System.String,Sagittaras.Persistence.Sections.SaveSection,System.Object,System.String)">
+            <summary>
+                Restores an object from the state read from its section.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <param name="section">Section of the object.</param>
+            <param name="instance">Instance to restore.</param>
+            <param name="data">Serialized state.</param>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the state cannot be read or restored.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.WriteRecord(System.String)">
+            <summary>
+                Writes the record of the slot - the format and the time of this save.
+            </summary>
+            <remarks>
+                Written only behind a section that was actually written, so a save with nothing to save does not
+                create an empty slot.
+            </remarks>
+            <param name="slot">Name of the slot.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.RequireSupportedFormat(System.String)">
+            <summary>
+                Ensures the slot is not written in a format newer than this package understands.
+            </summary>
+            <remarks>
+                Checked before a save as well as before a load: saving part of the objects into a newer slot would
+                leave it half in one format and half in another.
+            </remarks>
+            <param name="slot">Name of the slot.</param>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the slot is written in a newer format.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveManager.ReadRecord(System.String)">
+            <summary>
+                Reads the record of the slot.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <returns>Returns the format of the slot and the time it was saved; the first format and no time when it has no record.</returns>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the record cannot be read.</exception>
+        </member>
+        <member name="T:Sagittaras.Persistence.SaveSlotInfo">
+            <summary>
+                What is known about a save slot without loading it.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.SaveSlotInfo.#ctor(System.String,System.Nullable{System.DateTime})">
+            <summary>
+                Creates the description of a slot.
+            </summary>
+            <param name="name">Name of the slot.</param>
+            <param name="savedAt">When the slot was last saved, in UTC; null when unknown.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.SaveSlotInfo.Name">
+            <summary>
+                Name of the slot.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.SaveSlotInfo.SavedAt">
+            <summary>
+                When the slot was last saved, in UTC.
+            </summary>
+            <remarks>
+                Null for a slot written without the package's record of it - by an older tool, or by hand.
+            </remarks>
+        </member>
+        <member name="T:Sagittaras.Persistence.Sections.PropertySection">
+            <summary>
+                Section of an object persisting through its <see cref="T:Sagittaras.Persistence.Attributes.PersistentPropertyAttribute"/> properties, holding a
+                value per property.
+            </summary>
+            <remarks>
+                The section is one object with a value per property name, so a property the save does not hold - added
+                in a later version of the game - keeps the value it had, and a value the type no longer declares is
+                ignored. Nothing is spread into the section beside the properties: a dictionary is a value like any
+                other, so its keys never collide with the names of the properties.
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.PropertySection.Properties">
+            <summary>
+                Properties considered for persisting - instance ones of any visibility.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.PropertySection._properties">
+            <summary>
+                Persistent properties of the type, in the order they are written.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.#ctor(System.String,System.Type,System.Func{System.Object})">
+            <summary>
+                Creates the section.
+            </summary>
+            <param name="key">Key of the section.</param>
+            <param name="type">Type the object was registered as.</param>
+            <param name="resolve">Resolves the instance whose state is saved.</param>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when a persistent property cannot be both read and written, takes index parameters, or is
+                written under the same name as another one.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.HasPersistentProperties(System.Type)">
+            <summary>
+                Tells whether the type declares any persistent property.
+            </summary>
+            <param name="type">Type to look into.</param>
+            <returns>Returns true when the type has a property marked as persistent; otherwise false.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.Capture(System.Object,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.Restore(System.Object,System.String,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.PersistentProperties(System.Type)">
+            <summary>
+                Gets the properties of the type marked as persistent, including those marked on an overridden base.
+            </summary>
+            <param name="type">Type to look into.</param>
+            <returns>Returns the marked properties.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.FindProperties(System.Type)">
+            <summary>
+                Finds the persistent properties of the type and the accessors to reach them by.
+            </summary>
+            <param name="type">Type to look into.</param>
+            <returns>Returns the persistent properties.</returns>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when a persistent property cannot be both read and written, takes index parameters, or is
+                written under the same name as another one.
+            </exception>
+        </member>
+        <member name="T:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty">
+            <summary>
+                A persistent property with the accessors reaching it.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty.#ctor(System.String,System.Type,System.Reflection.MethodInfo,System.Reflection.MethodInfo)">
+            <summary>
+                Creates the persistent property.
+            </summary>
+            <param name="name">Name the value is written under.</param>
+            <param name="type">Declared type of the property.</param>
+            <param name="getter">Getter of the property.</param>
+            <param name="setter">Setter of the property.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty.Name">
+            <summary>
+                Name the value is written under.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty.Type">
+            <summary>
+                Declared type of the property.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty.Getter">
+            <summary>
+                Getter of the property.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.PropertySection.PersistentProperty.Setter">
+            <summary>
+                Setter of the property.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.Sections.SaveableSection">
+            <summary>
+                Section of an object implementing <see cref="T:Sagittaras.Persistence.ISaveable`1"/>, holding its state object as a whole.
+            </summary>
+            <remarks>
+                The state type is only known at runtime, so the two methods of the interface are reached through
+                reflection rather than by closing a generic section over the state. A generic type closed over a value
+                type at runtime is exactly what an ahead-of-time compiled build cannot provide, while the methods of the
+                interface exist there - the persistent type implements them.
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.SaveableSection._capture">
+            <summary>
+                <see cref="M:Sagittaras.Persistence.ISaveable`1.CaptureState"/> of the implemented interface.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.SaveableSection._restore">
+            <summary>
+                <see cref="M:Sagittaras.Persistence.ISaveable`1.RestoreState(`0)"/> of the implemented interface.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.SaveableSection._stateType">
+            <summary>
+                Type of the state object.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveableSection.#ctor(System.String,System.Type,System.Func{System.Object},System.Type)">
+            <summary>
+                Creates the section.
+            </summary>
+            <param name="key">Key of the section.</param>
+            <param name="type">Type the object was registered as.</param>
+            <param name="resolve">Resolves the instance whose state is saved.</param>
+            <param name="saveable">The closed <see cref="T:Sagittaras.Persistence.ISaveable`1"/> the type implements.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveableSection.Capture(System.Object,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveableSection.Restore(System.Object,System.String,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <inheritdoc />
+        </member>
+        <member name="T:Sagittaras.Persistence.Sections.SaveSection">
+            <summary>
+                A registered persistent object - the section of a slot it is written into, and how its state is captured
+                and restored.
+            </summary>
+            <remarks>
+                Which of the two ways a type persists is decided once, when it is registered, by <see cref="M:Sagittaras.Persistence.Sections.SaveSection.Create(System.String,System.Type,System.Func{System.Object})"/>.
+                Everything a save or a load needs from reflection is found there, so neither does any lookup.
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Sections.SaveSection._resolve">
+            <summary>
+                Resolves the instance whose state is saved.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.#ctor(System.String,System.Type,System.Func{System.Object})">
+            <summary>
+                Creates the section.
+            </summary>
+            <param name="key">Key of the section.</param>
+            <param name="type">Type the object was registered as.</param>
+            <param name="resolve">Resolves the instance whose state is saved.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.SaveSection.Key">
+            <summary>
+                Key of the section.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Sections.SaveSection.Type">
+            <summary>
+                Type the object was registered as.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.Create(System.String,System.Type,System.Func{System.Object})">
+            <summary>
+                Creates the section of a type, deciding which way it persists.
+            </summary>
+            <param name="key">Key of the section.</param>
+            <param name="type">Type the object is registered as.</param>
+            <param name="resolve">Resolves the instance whose state is saved.</param>
+            <returns>Returns the section persisting the type.</returns>
+            <exception cref="T:System.InvalidOperationException">
+                Thrown when the type has nothing to persist, persists both ways at once, implements
+                <see cref="T:Sagittaras.Persistence.ISaveable`1"/> for more than one state, or declares a persistent property that
+                cannot be both read and written.
+            </exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.Resolve">
+            <summary>
+                Resolves the instance whose state is saved.
+            </summary>
+            <returns>Returns the instance, or null when there is none to save or load right now.</returns>
+            <exception cref="T:Sagittaras.Persistence.PersistenceException">Thrown when the resolved instance is not of the registered type.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.Capture(System.Object,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <summary>
+                Captures the state of the instance.
+            </summary>
+            <param name="instance">Instance whose state is captured.</param>
+            <param name="serializer">Serializer writing the state.</param>
+            <returns>Returns the serialized state.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.Restore(System.Object,System.String,Sagittaras.Persistence.Serialization.ISaveSerializer)">
+            <summary>
+                Restores the instance from a serialized state.
+            </summary>
+            <param name="instance">Instance to restore.</param>
+            <param name="data">Serialized state.</param>
+            <param name="serializer">Serializer reading the state.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Sections.SaveSection.Invoke(System.Reflection.MethodInfo,System.Object,System.Object[])">
+            <summary>
+                Invokes a method found through reflection, letting an exception it threw through as it was thrown.
+            </summary>
+            <param name="method">Method to invoke.</param>
+            <param name="instance">Instance to invoke it on.</param>
+            <param name="arguments">Arguments of the method.</param>
+            <returns>Returns what the method returned.</returns>
+        </member>
+        <member name="T:Sagittaras.Persistence.Serialization.ISaveMemberReader">
+            <summary>
+                Reads the named values of a text written by <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.SerializeMembers(System.Collections.Generic.IReadOnlyList{Sagittaras.Persistence.Serialization.SaveMember})"/>.
+            </summary>
+            <remarks>
+                A value is read only once the caller says which type it is to be read as, so an adapter keeps the
+                parsed text in whatever intermediate form its library offers - a JSON object, a map of nodes - and
+                converts a single value on request.
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.ISaveMemberReader.TryRead(System.String,System.Type,System.Object@)">
+            <summary>
+                Reads the value written under the given name.
+            </summary>
+            <param name="name">Name the value was written under.</param>
+            <param name="type">Type to read the value as.</param>
+            <param name="value">Value read, or null when there is none under the name.</param>
+            <returns>Returns true when a value was written under the name; otherwise false.</returns>
+        </member>
+        <member name="T:Sagittaras.Persistence.Serialization.ISaveSerializer">
+            <summary>
+                Turns the persistent state into the text written into a save, and back.
+            </summary>
+            <remarks>
+                <para>
+                    The package ships no serializer on purpose. A format library in the core would be forced onto every
+                    project using it - System.Text.Json onto Unity, where it does not belong, or Newtonsoft.Json onto
+                    .NET, where it is no longer the default. The Unity package brings an adapter over Newtonsoft.Json;
+                    elsewhere an adapter over any library is a few lines.
+                </para>
+                <para>
+                    The state arrives in two shapes. A <see cref="T:Sagittaras.Persistence.ISaveable`1"/> hands over a single object, written
+                    by <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.Serialize(System.Object,System.Type)"/> and read by <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.Deserialize(System.String,System.Type)"/>. Persistent properties, and the
+                    package's own record of a slot, hand over a set of named values of different types - written by
+                    <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.SerializeMembers(System.Collections.Generic.IReadOnlyList{Sagittaras.Persistence.Serialization.SaveMember})"/> as one object holding a value per name, and read lazily through
+                    <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.DeserializeMembers(System.String)"/>, as only the reader knows the type each name is to be read as.
+                </para>
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.ISaveSerializer.Serialize(System.Object,System.Type)">
+            <summary>
+                Writes a single state object.
+            </summary>
+            <param name="value">State object to write; may be null.</param>
+            <param name="type">Type the state is declared as.</param>
+            <returns>Returns the text holding the state.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.ISaveSerializer.Deserialize(System.String,System.Type)">
+            <summary>
+                Reads a single state object.
+            </summary>
+            <param name="data">Text written by <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.Serialize(System.Object,System.Type)"/>.</param>
+            <param name="type">Type the state is declared as.</param>
+            <returns>Returns the state object read from the text.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.ISaveSerializer.SerializeMembers(System.Collections.Generic.IReadOnlyList{Sagittaras.Persistence.Serialization.SaveMember})">
+            <summary>
+                Writes a set of named values as one object holding a value per name.
+            </summary>
+            <param name="members">Named values to write, each with the type it is declared as.</param>
+            <returns>Returns the text holding the values.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.ISaveSerializer.DeserializeMembers(System.String)">
+            <summary>
+                Opens a text written by <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.SerializeMembers(System.Collections.Generic.IReadOnlyList{Sagittaras.Persistence.Serialization.SaveMember})"/> for reading the values one by one.
+            </summary>
+            <param name="data">Text holding the named values.</param>
+            <returns>Returns the reader of the values.</returns>
+        </member>
+        <member name="T:Sagittaras.Persistence.Serialization.SaveMember">
+            <summary>
+                A named value handed to <see cref="M:Sagittaras.Persistence.Serialization.ISaveSerializer.SerializeMembers(System.Collections.Generic.IReadOnlyList{Sagittaras.Persistence.Serialization.SaveMember})"/>.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Serialization.SaveMember.#ctor(System.String,System.Type,System.Object)">
+            <summary>
+                Creates the named value.
+            </summary>
+            <param name="name">Name the value is written under.</param>
+            <param name="type">Type the value is declared as.</param>
+            <param name="value">The value itself; may be null.</param>
+        </member>
+        <member name="P:Sagittaras.Persistence.Serialization.SaveMember.Name">
+            <summary>
+                Name the value is written under.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Serialization.SaveMember.Type">
+            <summary>
+                Type the value is declared as.
+            </summary>
+            <remarks>
+                The declared type, not the runtime type of <see cref="P:Sagittaras.Persistence.Serialization.SaveMember.Value"/> - the one the value is read back as.
+            </remarks>
+        </member>
+        <member name="P:Sagittaras.Persistence.Serialization.SaveMember.Value">
+            <summary>
+                The value itself.
+            </summary>
+        </member>
+        <member name="T:Sagittaras.Persistence.Storage.FileSaveStorage">
+            <summary>
+                Keeps the save slots as files - a directory per slot, a file per section.
+            </summary>
+            <remarks>
+                <para>
+                    A section is written into a temporary file first and swapped for the previous one afterwards, so a
+                    crash or a power loss in the middle of a save leaves either the old section or the new one, never a
+                    half-written file. The previous version stays next to it as a backup, and is read instead when the
+                    section itself went missing between the two steps of the swap.
+                </para>
+                <para>
+                    The layout is <c>&lt;root&gt;/&lt;slot&gt;/&lt;key&gt;&lt;extension&gt;</c>, readable and editable by
+                    hand when the serializer writes text that is.
+                </para>
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.FileSaveStorage.DefaultExtension">
+            <summary>
+                Extension of the files when none is given.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.FileSaveStorage.TemporarySuffix">
+            <summary>
+                Suffix of the file a section is written into before it replaces the previous one.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.FileSaveStorage.BackupSuffix">
+            <summary>
+                Suffix of the previous version of a section.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.FileSaveStorage.ExtensionPattern">
+            <summary>
+                Pattern of a valid file extension.
+            </summary>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.FileSaveStorage.FileEncoding">
+            <summary>
+                Encoding of the files - UTF-8 without the byte order mark, which some readers choke on.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.#ctor(System.String)">
+            <summary>
+                Creates the storage in the given directory, writing files with <see cref="F:Sagittaras.Persistence.Storage.FileSaveStorage.DefaultExtension"/>.
+            </summary>
+            <param name="rootDirectory">Directory holding the slots; created on the first write.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.#ctor(System.String,System.String)">
+            <summary>
+                Creates the storage in the given directory, writing files with the given extension.
+            </summary>
+            <param name="rootDirectory">Directory holding the slots; created on the first write.</param>
+            <param name="extension">Extension of the section files, including the dot - e.g. <c>.json</c>.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the directory is empty or the extension is not valid.</exception>
+        </member>
+        <member name="P:Sagittaras.Persistence.Storage.FileSaveStorage.RootDirectory">
+            <summary>
+                Full path of the directory holding the slots.
+            </summary>
+        </member>
+        <member name="P:Sagittaras.Persistence.Storage.FileSaveStorage.Extension">
+            <summary>
+                Extension of the section files, including the dot.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.GetSlots">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.GetKeys(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.TryRead(System.String,System.String,System.String@)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.Write(System.String,System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.Delete(System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.DeleteSlot(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.Swap(System.String,System.String)">
+            <summary>
+                Replaces the section with its freshly written temporary file, keeping the previous version as the backup.
+            </summary>
+            <remarks>
+                <see cref="M:System.IO.File.Replace(System.String,System.String,System.String)"/> swaps the files in one step where the platform can.
+                Where it cannot, the swap is done by hand - the previous version is copied aside before it is
+                replaced, so the backup is in place whenever the section is missing.
+            </remarks>
+            <param name="temporary">Path of the freshly written file.</param>
+            <param name="path">Path of the section.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.SlotDirectory(System.String)">
+            <summary>
+                Gets the directory of a slot.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <returns>Returns the full path of the directory.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when the name is not a valid slot name.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.FileSaveStorage.SectionPath(System.String,System.String)">
+            <summary>
+                Gets the file of a section.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <param name="key">Key of the section.</param>
+            <returns>Returns the full path of the file.</returns>
+            <exception cref="T:System.ArgumentException">Thrown when a name is not a valid slot or section name.</exception>
+        </member>
+        <member name="T:Sagittaras.Persistence.Storage.ISaveStorage">
+            <summary>
+                Keeps the serialized sections of the save slots.
+            </summary>
+            <remarks>
+                <para>
+                    A slot is a named save - the one save of a game that has a single one, or one of several the player
+                    picks from. It holds a section per persistent object, keyed by the key the object was registered
+                    under, and a section of its own the package records the slot itself in.
+                </para>
+                <para>
+                    Sections are written one by one, so saving a single object touches only its section, and an
+                    adapter over key-value storage - player preferences, an anti-cheat vault, a cloud save - maps a
+                    section onto a single entry. Slot and section names are limited to letters, digits, '_', '-' and
+                    '.', so they are safe as file names and storage keys alike.
+                </para>
+            </remarks>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.GetSlots">
+            <summary>
+                Lists the slots that hold at least one section.
+            </summary>
+            <returns>Returns the names of the slots.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.GetKeys(System.String)">
+            <summary>
+                Lists the sections of a slot.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <returns>Returns the keys of the sections; empty when the slot does not exist.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.TryRead(System.String,System.String,System.String@)">
+            <summary>
+                Reads a section of a slot.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <param name="key">Key of the section.</param>
+            <param name="data">Serialized section, or null when there is none.</param>
+            <returns>Returns true when the section exists; otherwise false.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.Write(System.String,System.String,System.String)">
+            <summary>
+                Writes a section of a slot, replacing the one already there.
+            </summary>
+            <param name="slot">Name of the slot; created when it does not exist.</param>
+            <param name="key">Key of the section.</param>
+            <param name="data">Serialized section.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.Delete(System.String,System.String)">
+            <summary>
+                Removes a section of a slot.
+            </summary>
+            <param name="slot">Name of the slot.</param>
+            <param name="key">Key of the section; nothing happens when it does not exist.</param>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.ISaveStorage.DeleteSlot(System.String)">
+            <summary>
+                Removes a slot with all its sections.
+            </summary>
+            <param name="slot">Name of the slot; nothing happens when it does not exist.</param>
+        </member>
+        <member name="T:Sagittaras.Persistence.Storage.MemorySaveStorage">
+            <summary>
+                Keeps the save slots in memory only.
+            </summary>
+            <remarks>
+                Nothing survives the process. Meant for tests, for a session that must not touch the player's saves,
+                and as the inner storage of an adapter that writes elsewhere in bulk.
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.MemorySaveStorage._slots">
+            <summary>
+                Sections of the slots, by slot and key.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.GetSlots">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.GetKeys(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.TryRead(System.String,System.String,System.String@)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.Write(System.String,System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.Delete(System.String,System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.MemorySaveStorage.DeleteSlot(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="T:Sagittaras.Persistence.Storage.SaveNames">
+            <summary>
+                Rules for the names of slots and sections.
+            </summary>
+            <remarks>
+                Names end up as file and directory names, so they are kept to characters every file system takes:
+                letters, digits, '_', '-' and '.', starting with a letter, a digit or '_' and not ending with '.',
+                which Windows silently strips. Names registered by the game additionally may not start with '_',
+                which keeps that prefix for the sections of the package itself.
+                <para>
+                    Public for the adapters of <see cref="T:Sagittaras.Persistence.Storage.ISaveStorage"/>. The manager hands a storage valid names only,
+                    but a storage refusing what another one could not keep means swapping one for the other never turns
+                    a working save into a failing one.
+                </para>
+            </remarks>
+        </member>
+        <member name="F:Sagittaras.Persistence.Storage.SaveNames.SafeName">
+            <summary>
+                Pattern of a name safe as a file name and a storage key.
+            </summary>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.SaveNames.IsSafe(System.String)">
+            <summary>
+                Tells whether the name is safe as a file name and a storage key.
+            </summary>
+            <param name="name">Name to check.</param>
+            <returns>Returns true when the name is safe; otherwise false.</returns>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.SaveNames.RequireSafe(System.String,System.String)">
+            <summary>
+                Ensures the name is safe as a file name and a storage key.
+            </summary>
+            <param name="name">Name to check.</param>
+            <param name="what">What the name names, for the message.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the name is not safe.</exception>
+        </member>
+        <member name="M:Sagittaras.Persistence.Storage.SaveNames.RequireGameName(System.String,System.String)">
+            <summary>
+                Ensures the name is safe and not reserved for the package.
+            </summary>
+            <param name="name">Name to check.</param>
+            <param name="what">What the name names, for the message.</param>
+            <exception cref="T:System.ArgumentException">Thrown when the name is not safe or starts with '_'.</exception>
+        </member>
+    </members>
+</doc>
