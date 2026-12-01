@@ -74,6 +74,12 @@ namespace Sagittaras.DevelopmentKit.Editor
             Run(PreImageBuild.ForProject("Sagittaras.Messaging"));
         }
 
+        [MenuItem(BuildMenu + "Sagittaras.Persistence", priority = PackagePriority)]
+        private static void BuildPersistence()
+        {
+            Run(PreImageBuild.ForProject("Sagittaras.Persistence"));
+        }
+
         [MenuItem(BuildMenu + "Sagittaras.Progression", priority = PackagePriority)]
         private static void BuildProgression()
         {
@@ -98,6 +104,7 @@ namespace Sagittaras.DevelopmentKit.Editor
         [MenuItem(BuildMenu + "Sagittaras.Dices", true)]
         [MenuItem(BuildMenu + "Sagittaras.GuardClauses", true)]
         [MenuItem(BuildMenu + "Sagittaras.Messaging", true)]
+        [MenuItem(BuildMenu + "Sagittaras.Persistence", true)]
         [MenuItem(BuildMenu + "Sagittaras.Progression", true)]
         [MenuItem(BuildMenu + "Sagittaras.Scripting", true)]
         [MenuItem(BuildMenu + "Sagittaras.Timing", true)]

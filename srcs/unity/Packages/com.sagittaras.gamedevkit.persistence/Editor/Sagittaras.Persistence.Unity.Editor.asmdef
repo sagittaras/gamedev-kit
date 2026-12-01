@@ -1,0 +1,22 @@
+{
+    "name": "Sagittaras.Persistence.Unity.Editor",
+    "rootNamespace": "Sagittaras.Persistence.Unity.Editor",
+    "references": [
+        "Sagittaras.Persistence.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Sagittaras.Persistence.dll",
+        "Sagittaras.GuardClauses.dll",
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

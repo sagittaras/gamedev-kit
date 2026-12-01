@@ -1,0 +1,19 @@
+{
+    "name": "Sagittaras.Persistence.Samples.SaveSlots",
+    "rootNamespace": "Sagittaras.Persistence.Samples.SaveSlots",
+    "references": [
+        "Sagittaras.Persistence.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Sagittaras.Persistence.dll",
+        "Sagittaras.GuardClauses.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

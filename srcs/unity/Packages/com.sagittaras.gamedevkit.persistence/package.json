@@ -1,0 +1,36 @@
+{
+  "name": "com.sagittaras.gamedevkit.persistence",
+  "version": "0.0.0",
+  "displayName": "Sagittaras Persistence",
+  "description": "Saving and loading of game state into named slots - in files or player preferences, through Newtonsoft.Json by default - with an editor window to inspect and edit the saves.",
+  "unity": "2021.3",
+  "license": "Apache-2.0",
+  "licensesUrl": "https://github.com/sagittaras/gamedev-kit/blob/main/LICENSE",
+  "documentationUrl": "https://github.com/sagittaras/gamedev-kit/blob/main/.docs/persistence/index.md",
+  "changelogUrl": "https://github.com/sagittaras/gamedev-kit/releases?q=persistence",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sagittaras/gamedev-kit.git"
+  },
+  "author": {
+    "name": "Sagittaras Games",
+    "url": "https://github.com/sagittaras"
+  },
+  "keywords": [
+    "save",
+    "load",
+    "persistence",
+    "save-system",
+    "serialization"
+  ],
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1"
+  },
+  "samples": [
+    {
+      "displayName": "Save Slots Demo",
+      "description": "A scene with three save slots to switch between: a player persisting as a state object, progress persisting through its properties, and settings kept by a manager of their own.",
+      "path": "Samples~/SaveSlots"
+    }
+  ]
+}
