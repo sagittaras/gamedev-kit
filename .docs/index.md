@@ -334,7 +334,9 @@ Saving and loading of game state into named slots. A persistent type keeps a val
 whole state over as an object of its own; the objects are registered once while the game boots, with resolvers that
 may hand them over to a dependency injection container, and a single call then saves or loads them all. The
 serializer and the storage behind it are adapters — the Unity package writes JSON files through Newtonsoft.Json,
-or player preferences on WebGL, saves on pause and quit, and inspects the saves in an editor window.
+or player preferences on WebGL, saves on pause and quit, and inspects the saves in an editor window; .NET projects
+outside Unity add the System.Text.Json serializer from
+[`Sagittaras.Persistence.SystemTextJson`](./persistence/system-text-json.md).
 
 ```csharp
 [PersistentClass("settings")]

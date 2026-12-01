@@ -20,9 +20,10 @@ lets a game put its saves into an anti-cheat vault or a cloud save without touch
 
 See [Installation](../index.md#installation) for adding the package to your project.
 
-The NuGet package is the core alone. The Unity package adds the Unity layer on top of it — the Newtonsoft.Json
-serializer, storage in files or player preferences, the auto save, the Save Inspector and the IL2CPP stripping
-protection.
+The NuGet package is the core alone; a .NET project adds a serializer to it — the
+[System.Text.Json adapter](./system-text-json.md) `Sagittaras.Persistence.SystemTextJson`, or one of its own. The Unity
+package adds the Unity layer on top of the core — the Newtonsoft.Json serializer, storage in files or player
+preferences, the auto save, the Save Inspector and the IL2CPP stripping protection.
 
 ## Dependencies
 
@@ -136,75 +137,23 @@ storage under the slots `demo-1` to `demo-3` and `demo-settings`, where the Save
 
 ### .NET
 
-The core ships no serializer, so a .NET project brings an adapter over the library of its choice. Over
-System.Text.Json it is a few lines:
+The core ships no serializer, so a .NET project adds the
+[System.Text.Json adapter](./system-text-json.md) — the NuGet package `Sagittaras.Persistence.SystemTextJson`:
 
 ```csharp
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Sagittaras.Persistence.Serialization;
+using Sagittaras.Persistence;
+using Sagittaras.Persistence.Building;
+using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.SystemTextJson;
 
-public class JsonSaveSerializer : ISaveSerializer
-{
-    private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
-
-    public string Serialize(object? value, Type type)
-    {
-        return JsonSerializer.Serialize(value, type, Options);
-    }
-
-    public object? Deserialize(string data, Type type)
-    {
-        return JsonSerializer.Deserialize(data, type, Options);
-    }
-
-    public string SerializeMembers(IReadOnlyList<SaveMember> members)
-    {
-        JsonObject json = new();
-        foreach (SaveMember member in members)
-        {
-            json[member.Name] = JsonSerializer.SerializeToNode(member.Value, member.Type, Options);
-        }
-
-        return json.ToJsonString(Options);
-    }
-
-    public ISaveMemberReader DeserializeMembers(string data)
-    {
-        return new Reader(JsonNode.Parse(data)!.AsObject());
-    }
-
-    private sealed class Reader : ISaveMemberReader
-    {
-        private readonly JsonObject _json;
-
-        public Reader(JsonObject json)
-        {
-            _json = json;
-        }
-
-        public bool TryRead(string name, Type type, out object? value)
-        {
-            if (!_json.TryGetPropertyValue(name, out JsonNode? node))
-            {
-                value = null;
-                return false;
-            }
-
-            value = node?.Deserialize(type, Options);
-            return true;
-        }
-    }
-}
-```
-
-```csharp
 ISaveManager saves = new SaveRegistryBuilder()
     .WithStorage(new FileSaveStorage("saves", ".json"))
-    .WithSerializer(new JsonSaveSerializer())
+    .WithSerializer(new SystemTextJsonSaveSerializer())
     .Register(() => settings)
     .Build();
 ```
+
+A project preferring another library implements `ISaveSerializer` over it — see [Serializer](#serializer).
 
 ## Describing the State
 
@@ -329,6 +278,9 @@ as file names. Keys differing only in case are refused, as a part of the file sy
 `Deserialize`. Persistent properties — and the package's own record of a slot — are a set of named values of
 different types, written by `SerializeMembers` as one object holding a value per name, and read lazily through the
 `ISaveMemberReader` that `DeserializeMembers` returns: only the reader knows the type each name is to be read as.
+
+.NET projects outside Unity use [`SystemTextJsonSaveSerializer`](./system-text-json.md) from the NuGet package
+`Sagittaras.Persistence.SystemTextJson`.
 
 The Unity package brings `NewtonsoftSaveSerializer`. Its default settings indent the JSON, write the common Unity
 structs — vectors, quaternions, colors — by their components through `UnityValueConverter`, and leave strings looking
