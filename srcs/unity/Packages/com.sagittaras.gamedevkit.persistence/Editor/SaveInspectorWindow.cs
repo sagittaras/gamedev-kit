@@ -6,10 +6,11 @@ using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.Unity.Storage;
 using UnityEditor;
 using UnityEngine;
 
-namespace Sagittaras.Persistence.Unity.Editor
+namespace Sagittaras.Persistence.Unity
 {
     /// <summary>
     ///     Editor window listing the save slots and letting their sections be read, edited and deleted.

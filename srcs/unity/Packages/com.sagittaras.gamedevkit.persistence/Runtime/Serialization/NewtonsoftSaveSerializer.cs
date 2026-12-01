@@ -7,7 +7,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Sagittaras.Persistence.Serialization;
 
-namespace Sagittaras.Persistence.Unity
+namespace Sagittaras.Persistence.Unity.Serialization
 {
     /// <summary>
     ///     Writes the saves as JSON through Newtonsoft.Json - the serializer the Unity package uses by default.

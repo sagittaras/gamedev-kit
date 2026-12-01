@@ -3,6 +3,8 @@ using System.IO;
 using Sagittaras.Persistence.Building;
 using Sagittaras.Persistence.Serialization;
 using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.Unity.Serialization;
+using Sagittaras.Persistence.Unity.Storage;
 using UnityEngine;
 
 namespace Sagittaras.Persistence.Unity

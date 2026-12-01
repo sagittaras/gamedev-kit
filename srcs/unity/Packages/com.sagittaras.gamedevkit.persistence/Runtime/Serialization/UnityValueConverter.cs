@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
 
-namespace Sagittaras.Persistence.Unity
+namespace Sagittaras.Persistence.Unity.Serialization
 {
     /// <summary>
     ///     Writes the common Unity structs by their components - vectors, quaternions and colors.

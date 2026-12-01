@@ -6,7 +6,7 @@ using System.Linq;
 using Sagittaras.Persistence.Storage;
 using UnityEngine;
 
-namespace Sagittaras.Persistence.Unity
+namespace Sagittaras.Persistence.Unity.Storage
 {
     /// <summary>
     ///     Keeps the save slots in Unity's <see cref="PlayerPrefs"/>.

@@ -57,7 +57,9 @@ saved.
 
 The namespaces follow what a type is about. The root holds what a persistent object *is* and the manager; `Attributes`
 the marking of the types; `Building` the registration; `Serialization` and `Storage` the two contracts of the adapters,
-with the file and in-memory storages beside the latter. The Unity layer lives in `Sagittaras.Persistence.Unity`.
+with the file and in-memory storages beside the latter. The Unity layer mirrors that layout under
+`Sagittaras.Persistence.Unity`: its root holds `UnityPersistence` and `AutoSave`, `Serialization` the Newtonsoft.Json
+adapter with its converter of the Unity structs, and `Storage` the player preferences storage.
 
 ## Getting Started
 
@@ -331,6 +333,11 @@ structs — vectors, quaternions, colors — by their components through `UnityV
 like dates as they are. Hand it settings of your own when the game needs more:
 
 ```csharp
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+using Sagittaras.Persistence.Unity;
+using Sagittaras.Persistence.Unity.Serialization;
+
 JsonSerializerSettings settings = NewtonsoftSaveSerializer.CreateDefaultSettings();
 settings.Converters.Add(new StringEnumConverter());
 
