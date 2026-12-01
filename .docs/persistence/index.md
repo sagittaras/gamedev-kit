@@ -126,7 +126,8 @@ and open the *Save Slots Demo* scene. It puts everything on this page in one pla
 - progress persisting through its properties (`[PersistentProperty]`) — coins, play time and a list of achievements,
 - settings kept by a manager of their own in a slot of their own, so switching game slots never touches them,
 - `IBeforePersistentLoad` resetting the player and the progress, so a slot holding nothing starts a new game,
-- `AutoSave` writing the current slot on pause, focus loss and quit.
+- `AutoSave` keeping a saved slot up to date on pause, focus loss and quit — it follows a slot only once the slot holds
+  a save, and stops following it before the slot is deleted, so neither an empty slot nor a deleted one gets written.
 
 The demo is driven by buttons only, so it runs with either input handling, and it uses the built-in sprites and the
 default sprite material, so it renders in the Built-in Render Pipeline and URP alike. Its saves go to the default
@@ -377,7 +378,10 @@ private static void UseGameStorage()
 - **`AutoSave`** saves a slot whenever the application is paused, loses the focus or quits — `AutoSave.Attach(saves,
   slot, triggers)` puts it on a game object of its own that survives scene loads. Its `Slot` may change at any time,
   or be null while the player has not picked a save yet. Mind that in the editor, every switch to another window
-  during play mode is a loss of focus — leave `AutoSaveTriggers.FocusLost` out if that is in the way.
+  during play mode is a loss of focus — leave `AutoSaveTriggers.FocusLost` out if that is in the way. The auto save
+  writes whatever the game holds at that moment, so set `Slot` to null before deleting the slot it points at;
+  otherwise the next trigger writes the state straight back and the deleted save reappears with whatever values the
+  game was left with.
 - **Save Inspector** (**Tools → Sagittaras → Save Inspector**) lists the slots of the storage and lets their sections
   be read, edited and deleted. It works on the storage, not on a running game — an edit is read on the next load.
 - **IL2CPP** builds keep the persistent types: every type carrying `PersistentClassAttribute` is preserved together

@@ -14,6 +14,12 @@ namespace Sagittaras.Persistence.Unity
     ///         while there is none yet, which keeps the auto save idle.
     ///     </para>
     ///     <para>
+    ///         The auto save writes whatever state the game holds at that moment. Set <see cref="Slot"/> to null
+    ///         before deleting the slot it points at - otherwise the next trigger writes the state straight back and
+    ///         the deleted save reappears. The same goes for an empty slot the player only looked at: point the
+    ///         auto save at it once the player saved it, unless an untouched new game is meant to be saved too.
+    ///     </para>
+    ///     <para>
     ///         A failed save is logged rather than thrown, as there is nobody to catch an exception thrown from a
     ///         message of the application's life.
     ///     </para>

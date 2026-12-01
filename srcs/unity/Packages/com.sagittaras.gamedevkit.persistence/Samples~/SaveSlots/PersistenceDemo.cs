@@ -98,13 +98,13 @@ namespace Sagittaras.Persistence.Samples.SaveSlots
                 .Register(() => Settings)
                 .Build();
 
+            // Save whenever the application may be about to go away - the game into its current slot once that
+            // slot has been saved (SelectSlot decides), the settings only on quit.
+            _gameAutoSave = AutoSave.Attach(_game, null);
+            _preferencesAutoSave = AutoSave.Attach(_preferences, SettingsSlot, AutoSaveTriggers.Quit);
+
             _preferences.Load(SettingsSlot);
             SelectSlot(CurrentSlot);
-
-            // Save whenever the application may be about to go away - the game into its current slot, the
-            // settings only on quit.
-            _gameAutoSave = AutoSave.Attach(_game, CurrentSlot);
-            _preferencesAutoSave = AutoSave.Attach(_preferences, SettingsSlot, AutoSaveTriggers.Quit);
         }
 
         private void OnDestroy()
@@ -128,26 +128,29 @@ namespace Sagittaras.Persistence.Samples.SaveSlots
         /// <summary>
         ///     Switches to a slot and loads it - a slot holding nothing starts a new game.
         /// </summary>
+        /// <remarks>
+        ///     The auto save follows the slot only when it holds a save. A new game is not written until it is saved
+        ///     by hand - otherwise merely looking at an empty slot would fill it on the next loss of focus.
+        /// </remarks>
         /// <param name="slot">Slot to switch to.</param>
         public void SelectSlot(string slot)
         {
             CurrentSlot = slot;
             bool found = Game.Load(slot);
-            if (_gameAutoSave != null)
-            {
-                _gameAutoSave.Slot = slot;
-            }
+            FollowWithAutoSave(found ? slot : null);
 
-            _status = found ? $"Loaded {slot}." : $"{slot} is empty - a new game starts.";
+            _status = found ? $"Loaded {slot}." : $"{slot} is empty - a new game starts, saved once you save it.";
             RefreshSlots();
         }
 
         /// <summary>
-        ///     Saves the current playthrough into its slot.
+        ///     Saves the current playthrough into its slot, which the auto save follows from then on.
         /// </summary>
         public void SaveCurrentSlot()
         {
             Game.Save(CurrentSlot);
+            FollowWithAutoSave(CurrentSlot);
+
             _status = $"Saved {CurrentSlot} at {DateTime.Now:T}.";
             RefreshSlots();
         }
@@ -155,12 +158,30 @@ namespace Sagittaras.Persistence.Samples.SaveSlots
         /// <summary>
         ///     Deletes the slot of the current playthrough and starts a new game in it.
         /// </summary>
+        /// <remarks>
+        ///     The auto save stops following the slot first. Left on it, the next pause or loss of focus would write
+        ///     the new game straight back, and the deleted save would seem to come back with its values reset.
+        /// </remarks>
         public void DeleteCurrentSlot()
         {
+            FollowWithAutoSave(null);
             Game.Delete(CurrentSlot);
             Game.Load(CurrentSlot);
-            _status = $"Deleted {CurrentSlot} - a new game starts.";
+
+            _status = $"Deleted {CurrentSlot} - a new game starts, saved once you save it.";
             RefreshSlots();
+        }
+
+        /// <summary>
+        ///     Points the auto save of the game at a slot, or keeps it idle.
+        /// </summary>
+        /// <param name="slot">Slot the auto save writes into, or null to keep it idle.</param>
+        private void FollowWithAutoSave(string? slot)
+        {
+            if (_gameAutoSave != null)
+            {
+                _gameAutoSave.Slot = slot;
+            }
         }
 
         /// <summary>
@@ -205,7 +226,7 @@ namespace Sagittaras.Persistence.Samples.SaveSlots
 
             GUILayout.FlexibleSpace();
             GUILayout.Label(_status, _note!);
-            GUILayout.Label("The current slot is saved on pause, focus loss and quit. Tools > Sagittaras > Save Inspector shows the files.", _note!);
+            GUILayout.Label("A saved slot is kept up to date on pause, focus loss and quit. Tools > Sagittaras > Save Inspector shows the files.", _note!);
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
