@@ -6,3 +6,7 @@
 [Oo]bj/
 [Bb]in/
 *.DotSettings.user
+
+# Unity
+[Ss]amples/
+[Ss]amples.meta
