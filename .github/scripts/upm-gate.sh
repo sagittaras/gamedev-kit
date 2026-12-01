@@ -5,7 +5,9 @@
 #
 # The Unity package is the committed pre-image in srcs/unity/Packages/com.sagittaras.gamedevkit.<slug>/, verified
 # in Unity by a human. It is distributable only when:
-#   1. every file of the skeleton has its .meta — Unity has imported it,
+#   1. every file of the skeleton has its .meta — Unity has imported it. A folder ending with '~' (Samples~) is
+#      hidden from Unity and has none, but the files inside still need theirs: they are the .meta files Unity gave
+#      the sample while it was authored, and the scene of the sample finds its scripts by their GUIDs after import,
 #   2. the DLL in Plugins/ carries the version nbgv computes for the package — nothing touching the package changed
 #      since the pre-image was built (Plugins/ is excluded from pathFilters, so committing it keeps the version),
 #   3. every kit dependency at its current version is on OpenUPM — its <slug>/<version> release carries the signed
@@ -49,7 +51,7 @@ check() {
             echo "$name pre-image is missing ${file#"$root/"}.meta — open it in Unity before committing."
             return 1
         fi
-    done < <(find "$skeleton" -mindepth 1 ! -name '*.meta')
+    done < <(find "$skeleton" -mindepth 1 ! -name '*.meta' ! -name '*~')
 
     version=$(informational_version "$dir") || { echo "$name version could not be computed."; return 1; }
     dll="$skeleton/Plugins/$name.dll"
