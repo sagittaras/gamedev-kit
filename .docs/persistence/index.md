@@ -59,7 +59,8 @@ The namespaces follow what a type is about. The root holds what a persistent obj
 the marking of the types; `Building` the registration; `Serialization` and `Storage` the two contracts of the adapters,
 with the file and in-memory storages beside the latter. The Unity layer mirrors that layout under
 `Sagittaras.Persistence.Unity`: its root holds `UnityPersistence` and `AutoSave`, `Serialization` the Newtonsoft.Json
-adapter with its converter of the Unity structs, and `Storage` the player preferences storage.
+adapter with its converter of the Unity structs, and `Storage` the player preferences storage. The editor tooling - the
+Save Inspector and the IL2CPP stripping protection - lives in `Sagittaras.Persistence.Unity.Editor`.
 
 ## Getting Started
 
@@ -114,7 +115,7 @@ The slot is a folder of readable JSON files:
         settings.json.bak   ← the previous version of the section
 ```
 
-Open **Tools → Sagittaras → Save Inspector** to see the slots, edit a section or delete a slot.
+Open **Tools → Sagittaras → Save Inspector** to see the slots and edit their sections value by value or as JSON.
 
 ### Sample
 
@@ -363,10 +364,16 @@ index of the slots and their sections, as key-value stores cannot be listed. `Pl
 example of exactly that. Point the Save Inspector at such a storage from an editor script:
 
 ```csharp
-[InitializeOnLoadMethod]
-private static void UseGameStorage()
+using Sagittaras.Persistence.Unity.Editor;
+using UnityEditor;
+
+internal static class SaveInspectorSetup
 {
-    SaveInspectorWindow.StorageProvider = () => new MyVaultStorage();
+    [InitializeOnLoadMethod]
+    private static void UseGameStorage()
+    {
+        SaveInspectorWindow.StorageProvider = () => new MyVaultStorage();
+    }
 }
 ```
 
@@ -382,8 +389,20 @@ private static void UseGameStorage()
   writes whatever the game holds at that moment, so set `Slot` to null before deleting the slot it points at;
   otherwise the next trigger writes the state straight back and the deleted save reappears with whatever values the
   game was left with.
-- **Save Inspector** (**Tools → Sagittaras → Save Inspector**) lists the slots of the storage and lets their sections
-  be read, edited and deleted. It works on the storage, not on a running game — an edit is read on the next load.
+- **Save Inspector** (**Tools → Sagittaras → Save Inspector**) lists the slots of the storage, each with when it was
+  saved and how many sections it holds, and shows the selected one as a card per section. It works on the storage,
+  not on a running game — an edit is read on the next load.
+  - **Fields** edits a JSON section value by value: strings, numbers and booleans in fields of their own, objects and
+    arrays as foldouts, with items of an array removed or duplicated. Objects shaped like the Unity structs the
+    serializer writes — `x, y, z`, `r, g, b, a` — get the vector and color fields of the editor. Long arrays and
+    objects start collapsed.
+  - **Raw** edits the section as text, in full and validated while typing, with the line and position of a mistake
+    and a button to indent it. A section that is not JSON — written by a serializer of another format — is shown as
+    text only.
+  - **Auto Refresh** watches the storage while the window is open, so the saves of a game in play mode appear as they
+    are written. It never overwrites an edit: a section changed on disk while edited is marked, and loaded from disk
+    only on request. Unsaved edits are offered for saving when the window closes.
+  - The context menu of a slot duplicates it, reveals its folder or deletes it.
 - **IL2CPP** builds keep the persistent types: every type carrying `PersistentClassAttribute` is preserved together
   with the types of its persistent properties and its state object. A persistent type registered without the
   attribute is not known to the build — mark it with `[Preserve]` or list it in a `link.xml`.

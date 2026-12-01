@@ -3,14 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.Unity.Editor.Inspector;
 using Sagittaras.Persistence.Unity.Storage;
 using UnityEditor;
+using UnityEditor.UIElements;
 using UnityEngine;
+using UnityEngine.UIElements;
 
-namespace Sagittaras.Persistence.Unity
+namespace Sagittaras.Persistence.Unity.Editor
 {
     /// <summary>
     ///     Editor window listing the save slots and letting their sections be read, edited and deleted.
@@ -18,8 +19,14 @@ namespace Sagittaras.Persistence.Unity
     /// <remarks>
     ///     <para>
     ///         The window works on the storage, not on a running game: it shows the sections as they were written,
-    ///         and an edit is read by the game on its next load. It needs no serializer, so it shows the sections
-    ///         of objects whose types it has never heard of just as well.
+    ///         and an edit is read by the game on its next load. It needs no serializer - a JSON section is edited
+    ///         value by value or as text, any other section as text - so it shows the sections of objects whose types
+    ///         it has never heard of just as well.
+    ///     </para>
+    ///     <para>
+    ///         The auto refresh watches the storage while the window is open, so the saves of a game running in play
+    ///         mode appear as they are written. Edits are never overwritten by it - a section changed on disk while
+    ///         edited is only marked.
     ///     </para>
     ///     <para>
     ///         By default it reads <see cref="UnityPersistence.CreateDefaultStorage"/>. A game keeping its saves
@@ -36,58 +43,29 @@ namespace Sagittaras.Persistence.Unity
     public sealed class SaveInspectorWindow : EditorWindow
     {
         /// <summary>
-        ///     Width of the list of slots.
+        ///     Seconds between two looks of the auto refresh into the storage.
         /// </summary>
-        private const float SlotListWidth = 200f;
+        private const double AutoRefreshInterval = 1d;
 
-        /// <summary>
-        ///     Width of the buttons of a section.
-        /// </summary>
-        private const float SectionButtonWidth = 56f;
+        [SerializeField]
+        private string _selectedSlot = "";
 
-        /// <summary>
-        ///     Style of the text of a section, created on first use - the editor styles do not exist before the
-        ///     first OnGUI.
-        /// </summary>
-        private static GUIStyle? _sectionTextStyle;
+        [SerializeField]
+        private bool _autoRefresh = true;
 
-        /// <summary>
-        ///     Sections of the selected slot.
-        /// </summary>
-        private readonly List<SectionEditor> _sections = new();
+        [SerializeField]
+        private string _filter = "";
 
-        /// <summary>
-        ///     Storage the window reads, or null while it could not be created.
-        /// </summary>
         private ISaveStorage? _storage;
+        private List<SlotSnapshot> _slots = new();
+        private string _fingerprint = "";
+        private double _nextRefresh;
 
-        /// <summary>
-        ///     Slots of the storage.
-        /// </summary>
-        private IReadOnlyList<string> _slots = Array.Empty<string>();
-
-        /// <summary>
-        ///     Selected slot, or null while none is.
-        /// </summary>
-        private string? _slot;
-
-        /// <summary>
-        ///     Error of the last operation, shown until the next one succeeds.
-        /// </summary>
-        private string? _error;
-
-        /// <summary>
-        ///     Action requested by a button, run once the layout of the frame is closed.
-        /// </summary>
-        /// <remarks>
-        ///     Changing the sections or opening a dialog in the middle of the layout would leave its groups
-        ///     mismatched, so buttons only request their action.
-        /// </remarks>
-        private Action? _pending;
-
-        private Vector2 _slotScroll;
-
-        private Vector2 _sectionScroll;
+        private SlotList? _slotList;
+        private SlotPanel? _slotPanel;
+        private Label? _storageLabel;
+        private HelpBox? _error;
+        private ToolbarButton? _openFolder;
 
         /// <summary>
         ///     Creates the storage the window reads.
@@ -99,16 +77,6 @@ namespace Sagittaras.Persistence.Unity
         public static Func<ISaveStorage> StorageProvider { get; set; } = UnityPersistence.CreateDefaultStorage;
 
         /// <summary>
-        ///     Style of the text of a section.
-        /// </summary>
-        private static GUIStyle SectionTextStyle => _sectionTextStyle ??= new GUIStyle(EditorStyles.textArea) { wordWrap = true };
-
-        /// <summary>
-        ///     Whether any section holds an edit that was not written yet.
-        /// </summary>
-        private bool HasEdits => _sections.Any(section => section.IsEdited);
-
-        /// <summary>
         ///     Opens the window.
         /// </summary>
         [MenuItem("Tools/Sagittaras/Save Inspector")]
@@ -116,272 +84,251 @@ namespace Sagittaras.Persistence.Unity
         {
             SaveInspectorWindow window = GetWindow<SaveInspectorWindow>();
             window.titleContent = new GUIContent("Save Inspector");
+            window.minSize = new Vector2(640f, 320f);
             window.Show();
+        }
+
+        /// <inheritdoc />
+        public override void SaveChanges()
+        {
+            _slotPanel?.SaveAll();
+            base.SaveChanges();
         }
 
         private void OnEnable()
         {
-            Reload();
+            saveChangesMessage = "Some sections of the save hold edits that were not written. Write them now?";
+            EditorApplication.update += AutoRefresh;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
         }
 
-        private void OnGUI()
+        private void OnDisable()
         {
-            DrawToolbar();
+            EditorApplication.update -= AutoRefresh;
+            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
+        }
 
-            if (_error != null)
+        private void CreateGUI()
+        {
+            VisualElement root = rootVisualElement;
+            root.Add(CreateToolbar());
+
+            _error = new HelpBox("", HelpBoxMessageType.Error);
+            _error.style.display = DisplayStyle.None;
+            root.Add(_error);
+
+            TwoPaneSplitView split = new(0, 220f, TwoPaneSplitViewOrientation.Horizontal) { viewDataKey = "sagittaras-persistence-save-inspector-split" };
+            split.style.flexGrow = 1f;
+            root.Add(split);
+
+            _slotList = new SlotList();
+            _slotList.style.borderRightWidth = 1f;
+            _slotList.style.borderRightColor = InspectorStyle.Border;
+            _slotList.SlotSelected += SelectSlot;
+            _slotList.DuplicateRequested += DuplicateSlot;
+            _slotList.RevealRequested += RevealSlot;
+            _slotList.DeleteRequested += DeleteSlot;
+            _slotList.SetFilter(_filter);
+            split.Add(_slotList);
+
+            _slotPanel = new SlotPanel();
+            _slotPanel.Written += () => Reload(false, true);
+            _slotPanel.EditsChanged += () => hasUnsavedChanges = _slotPanel.HasEdits;
+            _slotPanel.DuplicateRequested += DuplicateSlot;
+            _slotPanel.DeleteRequested += DeleteSlot;
+            split.Add(_slotPanel);
+
+            Reload(true, true);
+        }
+
+        private VisualElement CreateToolbar()
+        {
+            Toolbar toolbar = new();
+
+            toolbar.Add(new ToolbarButton(() => Reload(true, true)) { text = "Refresh", tooltip = "Reads the storage again." });
+
+            ToolbarToggle autoRefresh = new() { text = "Auto Refresh", value = _autoRefresh, tooltip = "Watches the storage while the window is open - saves of a game in play mode appear as they are written." };
+            autoRefresh.RegisterValueChangedCallback(change => _autoRefresh = change.newValue);
+            toolbar.Add(autoRefresh);
+
+            ToolbarSearchField search = new() { value = _filter, tooltip = "Shows only the slots whose name contains the text." };
+            search.style.width = 180f;
+            search.RegisterValueChangedCallback(change =>
             {
-                EditorGUILayout.HelpBox(_error, MessageType.Error);
-            }
+                _filter = change.newValue ?? "";
+                _slotList?.SetFilter(_filter);
+            });
+            toolbar.Add(search);
 
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                DrawSlots();
-                DrawSections();
-            }
+            VisualElement spacer = new();
+            spacer.style.flexGrow = 1f;
+            toolbar.Add(spacer);
 
-            if (_pending == null)
+            _storageLabel = InspectorStyle.MutedLabel();
+            _storageLabel.style.unityTextAlign = TextAnchor.MiddleRight;
+            _storageLabel.style.marginRight = 6f;
+            _storageLabel.style.overflow = Overflow.Hidden;
+            _storageLabel.style.flexShrink = 1f;
+            toolbar.Add(_storageLabel);
+
+            _openFolder = new ToolbarButton(OpenFolder) { text = "Open Folder", tooltip = "Opens the folder of the saves - of the selected slot when there is one." };
+            toolbar.Add(_openFolder);
+
+            return toolbar;
+        }
+
+        /// <summary>
+        ///     Reads the storage and shows what changed.
+        /// </summary>
+        /// <param name="recreateStorage">Whether to ask <see cref="StorageProvider"/> for a new storage.</param>
+        /// <param name="force">Whether to update the view even when nothing changed on disk.</param>
+        private void Reload(bool recreateStorage, bool force)
+        {
+            if (_slotList == null || _slotPanel == null)
             {
                 return;
             }
 
-            Action pending = _pending;
-            _pending = null;
-            Run(pending);
-            Repaint();
-        }
-
-        private void DrawToolbar()
-        {
-            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            try
             {
-                if (GUILayout.Button("Refresh", EditorStyles.toolbarButton, GUILayout.Width(60f)))
+                if (recreateStorage || _storage == null)
                 {
-                    _pending = () =>
-                    {
-                        if (ConfirmDiscardingEdits())
-                        {
-                            Reload();
-                        }
-                    };
+                    _storage = StorageProvider();
                 }
 
-                GUILayout.Label(Describe(_storage), EditorStyles.miniLabel);
-                GUILayout.FlexibleSpace();
+                ISaveStorage storage = _storage;
+                List<SlotSnapshot> slots = storage.GetSlots().Select(slot => SlotSnapshot.Read(storage, slot)).ToList();
+                string fingerprint = string.Join("\u0001", slots.Select(slot => slot.Name + "\u0002" + slot.Fingerprint));
+                _error!.style.display = DisplayStyle.None;
 
-                if (_storage is FileSaveStorage files && GUILayout.Button("Open Folder", EditorStyles.toolbarButton, GUILayout.Width(80f)))
+                if (!force && fingerprint == _fingerprint)
                 {
-                    _pending = () => OpenFolder(files);
-                }
-            }
-        }
-
-        private void DrawSlots()
-        {
-            using (new EditorGUILayout.VerticalScope(GUILayout.Width(SlotListWidth)))
-            {
-                GUILayout.Label("Slots", EditorStyles.boldLabel);
-
-                _slotScroll = EditorGUILayout.BeginScrollView(_slotScroll);
-                if (_slots.Count == 0)
-                {
-                    GUILayout.Label("No saves found.", EditorStyles.miniLabel);
-                }
-
-                foreach (string slot in _slots)
-                {
-                    bool selected = slot == _slot;
-                    if (GUILayout.Toggle(selected, slot, EditorStyles.miniButton) && !selected)
-                    {
-                        _pending = () => Select(slot);
-                    }
-                }
-
-                EditorGUILayout.EndScrollView();
-
-                using (new EditorGUI.DisabledScope(_slot == null))
-                {
-                    if (GUILayout.Button("Delete Slot"))
-                    {
-                        _pending = DeleteSlot;
-                    }
-                }
-            }
-        }
-
-        private void DrawSections()
-        {
-            using (new EditorGUILayout.VerticalScope())
-            {
-                if (_slot == null)
-                {
-                    GUILayout.Label("Select a slot to see its sections.", EditorStyles.centeredGreyMiniLabel);
                     return;
                 }
 
-                GUILayout.Label($"Sections of '{_slot}'", EditorStyles.boldLabel);
-                if (EditorApplication.isPlaying)
+                _fingerprint = fingerprint;
+                _slots = slots;
+                if (_slots.All(slot => slot.Name != _selectedSlot))
                 {
-                    EditorGUILayout.HelpBox("The game reads an edit on its next load, and its next save overwrites it.", MessageType.Info);
+                    _selectedSlot = _slots.FirstOrDefault()?.Name ?? "";
                 }
 
-                _sectionScroll = EditorGUILayout.BeginScrollView(_sectionScroll);
-                foreach (SectionEditor section in _sections)
-                {
-                    DrawSection(section);
-                }
-
-                EditorGUILayout.EndScrollView();
-            }
-        }
-
-        private void DrawSection(SectionEditor section)
-        {
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
-            {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    section.Expanded = EditorGUILayout.Foldout(section.Expanded, section.IsEdited ? section.Key + " *" : section.Key, true);
-                    GUILayout.FlexibleSpace();
-
-                    using (new EditorGUI.DisabledScope(!section.IsEdited))
-                    {
-                        if (GUILayout.Button("Revert", EditorStyles.miniButtonLeft, GUILayout.Width(SectionButtonWidth)))
-                        {
-                            _pending = () => Revert(section);
-                        }
-
-                        if (GUILayout.Button("Save", EditorStyles.miniButtonMid, GUILayout.Width(SectionButtonWidth)))
-                        {
-                            _pending = () => Write(section);
-                        }
-                    }
-
-                    if (GUILayout.Button("Delete", EditorStyles.miniButtonRight, GUILayout.Width(SectionButtonWidth)))
-                    {
-                        _pending = () => Delete(section);
-                    }
-                }
-
-                if (section.Expanded)
-                {
-                    section.Text = EditorGUILayout.TextArea(section.Text, SectionTextStyle, GUILayout.MinHeight(60f));
-                }
-            }
-        }
-
-        /// <summary>
-        ///     Reads the slots and the sections of the selected slot again, dropping any edits.
-        /// </summary>
-        private void Reload()
-        {
-            _sections.Clear();
-
-            try
-            {
-                _storage = StorageProvider();
-                _slots = _storage.GetSlots();
-                if (_slot != null && !_slots.Contains(_slot))
-                {
-                    _slot = null;
-                }
-
-                if (_slot != null)
-                {
-                    foreach (string key in _storage.GetKeys(_slot))
-                    {
-                        if (_storage.TryRead(_slot, key, out string? data))
-                        {
-                            _sections.Add(new SectionEditor(key, data));
-                        }
-                    }
-                }
-
-                _error = null;
+                _storageLabel!.text = Describe(storage);
+                _openFolder!.style.display = storage is FileSaveStorage ? DisplayStyle.Flex : DisplayStyle.None;
+                _slotList.CanReveal = storage is FileSaveStorage;
+                _slotList.SetSlots(_slots, _selectedSlot);
+                _slotPanel.Show(storage, _slots.FirstOrDefault(slot => slot.Name == _selectedSlot));
             }
             catch (Exception exception)
             {
-                _error = $"The saves could not be read: {exception.Message}";
+                _error!.text = $"The saves could not be read: {exception.Message}";
+                _error.style.display = DisplayStyle.Flex;
             }
         }
 
-        private void Select(string slot)
+        private void AutoRefresh()
         {
-            if (!ConfirmDiscardingEdits())
+            if (!_autoRefresh || EditorApplication.timeSinceStartup < _nextRefresh)
             {
                 return;
             }
 
-            _slot = slot;
-            Reload();
+            _nextRefresh = EditorApplication.timeSinceStartup + AutoRefreshInterval;
+            Reload(false, false);
         }
 
-        private void Revert(SectionEditor section)
+        private void OnPlayModeChanged(PlayModeStateChange change)
         {
-            section.Text = section.Stored;
+            _slotPanel?.SetPlayMode(change == PlayModeStateChange.EnteredPlayMode);
+            if (change is PlayModeStateChange.EnteredEditMode or PlayModeStateChange.EnteredPlayMode)
+            {
+                Reload(false, false);
+            }
         }
 
-        private void Write(SectionEditor section)
+        private void SelectSlot(string slot)
         {
-            if (!IsJson(section.Text) && !EditorUtility.DisplayDialog("Save Inspector", $"Section '{section.Key}' is not valid JSON. Write it anyway?", "Write", "Cancel"))
+            if (slot == _selectedSlot || !ConfirmDiscardingEdits())
             {
                 return;
             }
 
-            _storage!.Write(_slot!, section.Key, section.Text);
-            section.Stored = section.Text;
+            _selectedSlot = slot;
+            Reload(false, true);
         }
 
-        private void Delete(SectionEditor section)
+        private void DuplicateSlot(string slot)
         {
-            if (!EditorUtility.DisplayDialog("Save Inspector", $"Delete section '{section.Key}' of slot '{_slot}'? This cannot be undone.", "Delete", "Cancel"))
-            {
-                return;
-            }
+            ISaveStorage storage = _storage!;
+            string copy = UniqueName($"{slot}-copy");
 
-            _storage!.Delete(_slot!, section.Key);
-            _sections.Remove(section);
-            if (_sections.Count == 0)
-            {
-                Reload();
-            }
-        }
-
-        private void DeleteSlot()
-        {
-            if (!EditorUtility.DisplayDialog("Save Inspector", $"Delete slot '{_slot}' with all its sections? This cannot be undone.", "Delete", "Cancel"))
-            {
-                return;
-            }
-
-            _storage!.DeleteSlot(_slot!);
-            _slot = null;
-            Reload();
-        }
-
-        private void OpenFolder(FileSaveStorage files)
-        {
-            string folder = _slot != null ? Path.Combine(files.RootDirectory, _slot) : files.RootDirectory;
-            if (!Directory.Exists(folder))
-            {
-                EditorUtility.DisplayDialog("Save Inspector", $"There are no saves yet - {files.RootDirectory} does not exist.", "OK");
-                return;
-            }
-
-            EditorUtility.RevealInFinder(folder);
-        }
-
-        /// <summary>
-        ///     Runs an action requested by a button, showing its failure in the window.
-        /// </summary>
-        private void Run(Action action)
-        {
             try
             {
-                action();
+                foreach (string key in storage.GetKeys(slot))
+                {
+                    if (storage.TryRead(slot, key, out string? data))
+                    {
+                        storage.Write(copy, key, data);
+                    }
+                }
             }
             catch (Exception exception)
             {
-                _error = exception.Message;
+                EditorUtility.DisplayDialog("Save Inspector", $"Slot '{slot}' could not be duplicated:\n\n{exception.Message}", "OK");
+            }
+
+            if (ConfirmDiscardingEdits())
+            {
+                _selectedSlot = copy;
+            }
+
+            Reload(false, true);
+        }
+
+        private void DeleteSlot(string slot)
+        {
+            if (!EditorUtility.DisplayDialog("Save Inspector", $"Delete slot '{slot}' with all its sections? This cannot be undone.", "Delete", "Cancel"))
+            {
+                return;
+            }
+
+            try
+            {
+                _storage!.DeleteSlot(slot);
+            }
+            catch (Exception exception)
+            {
+                EditorUtility.DisplayDialog("Save Inspector", $"Slot '{slot}' could not be deleted:\n\n{exception.Message}", "OK");
+            }
+
+            Reload(false, true);
+        }
+
+        private void RevealSlot(string slot)
+        {
+            if (_storage is FileSaveStorage files)
+            {
+                Reveal(Path.Combine(files.RootDirectory, slot), files.RootDirectory);
+            }
+        }
+
+        private void OpenFolder()
+        {
+            if (_storage is FileSaveStorage files)
+            {
+                Reveal(_selectedSlot.Length > 0 ? Path.Combine(files.RootDirectory, _selectedSlot) : files.RootDirectory, files.RootDirectory);
+            }
+        }
+
+        private static void Reveal(string folder, string root)
+        {
+            if (Directory.Exists(folder))
+            {
+                EditorUtility.RevealInFinder(folder);
+            }
+            else
+            {
+                EditorUtility.DisplayDialog("Save Inspector", $"There are no saves yet - {root} does not exist.", "OK");
             }
         }
 
@@ -390,60 +337,29 @@ namespace Sagittaras.Persistence.Unity
         /// </summary>
         private bool ConfirmDiscardingEdits()
         {
-            return !HasEdits || EditorUtility.DisplayDialog("Save Inspector", "Some sections hold edits that were not written. Discard them?", "Discard", "Cancel");
+            return _slotPanel is not { HasEdits: true }
+                || EditorUtility.DisplayDialog("Save Inspector", "Some sections hold edits that were not written. Discard them?", "Discard", "Cancel");
         }
 
-        /// <summary>
-        ///     Tells whether the text is valid JSON.
-        /// </summary>
-        private static bool IsJson(string text)
+        private string UniqueName(string name)
         {
-            try
+            string candidate = name;
+            for (int index = 2; _slots.Any(slot => slot.Name == candidate); index++)
             {
-                JToken.Parse(text);
-                return true;
+                candidate = $"{name}-{index}";
             }
-            catch (JsonReaderException)
-            {
-                return false;
-            }
+
+            return candidate;
         }
 
-        /// <summary>
-        ///     Describes where the storage keeps the saves.
-        /// </summary>
-        private static string Describe(ISaveStorage? storage)
+        private static string Describe(ISaveStorage storage)
         {
             return storage switch
             {
                 FileSaveStorage files => files.RootDirectory,
                 PlayerPrefsSaveStorage prefs => $"Player preferences, prefix '{prefs.Prefix}'",
-                null => "No storage",
                 _ => storage.GetType().Name,
             };
-        }
-
-        /// <summary>
-        ///     A section of the selected slot, as written and as edited.
-        /// </summary>
-        private sealed class SectionEditor
-        {
-            public SectionEditor(string key, string stored)
-            {
-                Key = key;
-                Stored = stored;
-                Text = stored;
-            }
-
-            public string Key { get; }
-
-            public string Stored { get; set; }
-
-            public string Text { get; set; }
-
-            public bool Expanded { get; set; } = true;
-
-            public bool IsEdited => Text != Stored;
         }
     }
 }
