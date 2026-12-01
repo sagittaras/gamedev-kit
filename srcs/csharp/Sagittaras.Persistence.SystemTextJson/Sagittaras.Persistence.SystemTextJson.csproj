@@ -1,0 +1,20 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <LangVersion>9</LangVersion>
+        <Nullable>enable</Nullable>
+        <Title>Persistence System.Text.Json</Title>
+        <Description>System.Text.Json serializer for Sagittaras.Persistence - writes the saves as JSON in .NET projects outside Unity.</Description>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Sagittaras.Persistence\Sagittaras.Persistence.csproj" />
+    </ItemGroup>
+
+</Project>
