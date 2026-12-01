@@ -1,6 +1,6 @@
 {
     "name": "Sagittaras.Persistence.Unity.Editor",
-    "rootNamespace": "Sagittaras.Persistence.Unity.Editor",
+    "rootNamespace": "Sagittaras.Persistence.Unity",
     "references": [
         "Sagittaras.Persistence.Unity"
     ],
