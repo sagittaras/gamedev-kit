@@ -11,7 +11,7 @@ using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.UnityLinker;
 
-namespace Sagittaras.Persistence.Unity
+namespace Sagittaras.Persistence.Unity.Editor
 {
     /// <summary>
     ///     Keeps the persistent types from being stripped out of an IL2CPP build.
