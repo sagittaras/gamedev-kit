@@ -103,7 +103,7 @@ namespace Sagittaras.Persistence.Unity.Editor
                 return;
             }
 
-            if (type.IsGenericType && !type.IsGenericTypeDefinition)
+            if (type is { IsGenericType: true, IsGenericTypeDefinition: false })
             {
                 foreach (Type argument in type.GetGenericArguments())
                 {
