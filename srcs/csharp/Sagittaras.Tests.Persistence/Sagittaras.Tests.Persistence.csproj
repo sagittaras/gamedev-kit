@@ -27,6 +27,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\Sagittaras.Persistence\Sagittaras.Persistence.csproj" />
+      <ProjectReference Include="..\Sagittaras.Persistence.SystemTextJson\Sagittaras.Persistence.SystemTextJson.csproj" />
     </ItemGroup>
 
 </Project>

@@ -2,6 +2,7 @@
 using Sagittaras.Persistence;
 using Sagittaras.Persistence.Building;
 using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.SystemTextJson;
 using Sagittaras.Tests.Persistence.Fixtures;
 
 namespace Sagittaras.Tests.Persistence.Building;
@@ -12,7 +13,7 @@ public class SaveRegistryBuilderTest
 
     public SaveRegistryBuilderTest()
     {
-        _builder.WithStorage(new MemorySaveStorage()).WithSerializer(new JsonSaveSerializer());
+        _builder.WithStorage(new MemorySaveStorage()).WithSerializer(new SystemTextJsonSaveSerializer());
     }
 
     /// <summary>
@@ -21,7 +22,7 @@ public class SaveRegistryBuilderTest
     [Fact]
     public void Build_RequiresStorage()
     {
-        Action building = () => new SaveRegistryBuilder().WithSerializer(new JsonSaveSerializer()).Build();
+        Action building = () => new SaveRegistryBuilder().WithSerializer(new SystemTextJsonSaveSerializer()).Build();
 
         building.Should().Throw<InvalidOperationException>().WithMessage("*storage*");
     }
@@ -209,7 +210,7 @@ public class SaveRegistryBuilderTest
         StoryProgress progress = new() { Chapter = 3 };
         ISaveManager manager = new SaveRegistryBuilder()
             .WithStorage(storage)
-            .WithSerializer(new JsonSaveSerializer())
+            .WithSerializer(new SystemTextJsonSaveSerializer())
             .Discover(typeof(PlayerProfile).Assembly, type => type == typeof(Progress) ? progress : null)
             .Build();
 

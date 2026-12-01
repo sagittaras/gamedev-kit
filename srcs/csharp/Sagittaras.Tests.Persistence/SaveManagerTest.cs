@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using Sagittaras.Persistence;
 using Sagittaras.Persistence.Building;
 using Sagittaras.Persistence.Storage;
+using Sagittaras.Persistence.SystemTextJson;
 using Sagittaras.Tests.Persistence.Fixtures;
 
 namespace Sagittaras.Tests.Persistence;
@@ -18,7 +19,7 @@ public class SaveManagerTest
     private SaveRegistryBuilder Builder()
     {
         SaveRegistryBuilder builder = new();
-        builder.WithStorage(_storage).WithSerializer(new JsonSaveSerializer());
+        builder.WithStorage(_storage).WithSerializer(new SystemTextJsonSaveSerializer());
 
         return builder;
     }
