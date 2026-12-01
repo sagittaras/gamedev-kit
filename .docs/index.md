@@ -9,6 +9,7 @@
     <a href="./conditions/index.md"><img src="https://img.shields.io/badge/Sagittaras.Conditions-darkcyan?style=flat-square" alt="Sagittaras.Conditions"/></a>
     <a href="./scripting/index.md"><img src="https://img.shields.io/badge/Sagittaras.Scripting-goldenrod?style=flat-square" alt="Sagittaras.Scripting"/></a>
     <a href="./commands/index.md"><img src="https://img.shields.io/badge/Sagittaras.Commands-slategray?style=flat-square" alt="Sagittaras.Commands"/></a>
+    <a href="./persistence/index.md"><img src="https://img.shields.io/badge/Sagittaras.Persistence-teal?style=flat-square" alt="Sagittaras.Persistence"/></a>
 </p>
 
 **Game Development Kit** is a collection of open-source C# libraries by [Sagittaras Games](https://sagittaras.games),
@@ -324,6 +325,36 @@ ICommandOutput output = commands.Execute("god --off");
 ```
 
 > 📦 [Documentation](./commands/index.md) · **Unity:** [`com.sagittaras.gamedevkit.commands`](https://openupm.com/packages/com.sagittaras.gamedevkit.commands/) · **NuGet:** [`Sagittaras.Commands`](https://www.nuget.org/packages/Sagittaras.Commands/) · **Dependencies:** [Sagittaras.GuardClauses](#sagittarasguardclauses)
+
+---
+
+### Sagittaras.Persistence
+
+Saving and loading of game state into named slots. A persistent type keeps a value per marked property, or hands its
+whole state over as an object of its own; the objects are registered once while the game boots, with resolvers that
+may hand them over to a dependency injection container, and a single call then saves or loads them all. The
+serializer and the storage behind it are adapters — the Unity package writes JSON files through Newtonsoft.Json,
+or player preferences on WebGL, saves on pause and quit, and inspects the saves in an editor window.
+
+```csharp
+[PersistentClass("settings")]
+public class GameSettings
+{
+    [PersistentProperty]
+    public float MusicVolume { get; set; } = 0.8f;
+}
+
+// Boot once...
+ISaveManager saves = UnityPersistence.CreateBuilder()
+    .Register(() => settings)
+    .Build();
+
+// ...then load the player's slot, and save it whenever the application may go away.
+saves.Load("main");
+AutoSave.Attach(saves, "main");
+```
+
+> 📦 [Documentation](./persistence/index.md) · **Unity:** [`com.sagittaras.gamedevkit.persistence`](https://openupm.com/packages/com.sagittaras.gamedevkit.persistence/) · **NuGet:** [`Sagittaras.Persistence`](https://www.nuget.org/packages/Sagittaras.Persistence/) · **Dependencies:** [Sagittaras.GuardClauses](#sagittarasguardclauses)
 
 ---
 
