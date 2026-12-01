@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.1</TargetFramework>
+        <LangVersion>9</LangVersion>
+        <Nullable>enable</Nullable>
+        <Title>Persistence</Title>
+        <Description>Saving and loading of game state into named slots, with the serialization format and the storage behind it left to adapters.</Description>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\Sagittaras.GuardClauses\Sagittaras.GuardClauses.csproj" />
+    </ItemGroup>
+
+</Project>
